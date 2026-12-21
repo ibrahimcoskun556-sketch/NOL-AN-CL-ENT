@@ -24,20 +24,31 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Extract ZIP and locate Gradle project
+      - name: Extract ZIP
+        run: unzip -o NOLIAN-CLIENT-project.zip -d extracted
+
+      - name: Fix Gradle repository mode
         run: |
-          unzip -o NOLIAN-CLIENT-project.zip -d extracted
-
           SETTINGS_FILE=$(find extracted -type f -name settings.gradle -print -quit)
-
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERROR: settings.gradle bulunamadi!"
-            find extracted -maxdepth 4 -type f
+            echo "settings.gradle bulunamadi"
             exit 1
           fi
+          python3 - "$SETTINGS_FILE" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          s = s.replace("RepositoriesMode.PREFER_SETTINGS", "RepositoriesMode.PREFER_PROJECT")
+          s = s.replace("RepositoriesMode.FAIL_ON_PROJECT_REPOS", "RepositoriesMode.PREFER_PROJECT")
+          p.write_text(s)
+          print("Ayar düzeltildi:", p)
+          PY
 
+      - name: Locate project
+        run: |
+          SETTINGS_FILE=$(find extracted -type f -name settings.gradle -print -quit)
           PROJECT_DIR=$(dirname "$SETTINGS_FILE")
-          echo "Proje bulundu: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Build
